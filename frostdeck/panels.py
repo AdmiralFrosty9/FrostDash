@@ -200,7 +200,14 @@ class PanelsMixin:
         if cur_key and cur_key not in ("cpu", "mem", "net", "gpu", "temp", "disk"):
             parts.append(self._render_panel_min_strip(cur_key, pal, minimized, minimal_mode=minimal))
 
-        inner_body = Text("[minimized]", style="#64748b", justify="center") if minimized else body
+        if minimized:
+            inner_body = Text("[minimized]", style="#64748b", justify="center")
+        elif minimal:
+            # If in minimal mode, we want the body itself to potentially be centered
+            inner_body = body
+        else:
+            inner_body = body
+
         parts.append(inner_body)
         content = Group(*parts) if len(parts) > 1 else inner_body
         return HudFrame(content, title, right, pal, alert=alert, scroll=scroll, minimal=minimal,
