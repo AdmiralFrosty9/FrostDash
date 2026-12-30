@@ -168,7 +168,7 @@ class PanelsMixin:
 
     def _render_panel_min_strip(self, key: str, pal: dict, minimized: bool) -> Text:
         min_act = ("panel_minimize_toggle", key)
-        strip = Text(justify="right", no_wrap=True)
+        strip = Text(justify="center" if minimized else "right", no_wrap=True)
         strip.append_text(
             self._btn(
                 "▢" if minimized else "─",
@@ -200,7 +200,7 @@ class PanelsMixin:
         if cur_key and cur_key not in ("cpu", "mem", "net", "gpu", "temp", "disk"):
             parts.append(self._render_panel_min_strip(cur_key, pal, minimized))
 
-        inner_body = Text("  [minimized]", style="#64748b") if minimized else body
+        inner_body = Text("[minimized]", style="#64748b", justify="center") if minimized else body
         parts.append(inner_body)
         content = Group(*parts) if len(parts) > 1 else inner_body
         return HudFrame(content, title, right, pal, alert=alert, scroll=scroll, minimal=minimal,
@@ -290,7 +290,7 @@ class PanelsMixin:
             subtitle=f"[{pal['accent_dim']}]v{VERSION} // CYBERDECK HUD[/]",
             subtitle_align="right",
             border_style=pal["accent_dim"],
-            box=box.HEAVY,
+            box=box.SIMPLE,
             padding=(0, 1),
             height=self._hud_height(),
         )
