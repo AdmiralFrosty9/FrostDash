@@ -186,7 +186,8 @@ class PanelsMixin:
         return key in st["enabled"]
 
     def _card(self, body, title: str, right: str, pal: dict, minimal: bool, alert: bool = False,
-              scroll: str | None = None, focused: bool = False):
+              scroll: str | None = None, focused: bool = False, center_title: bool = False,
+              center_block: bool = False):
         cur_key = getattr(self, "_cur_key", None)
         res_key = cur_key if cur_key in RESIZABLE_PANELS else None
         height = self.state.heights.get(res_key) if res_key else None
@@ -210,7 +211,8 @@ class PanelsMixin:
         parts.append(inner_body)
         content = Group(*parts) if len(parts) > 1 else inner_body
         return HudFrame(content, title, right, pal, alert=alert, scroll=scroll, minimal=minimal,
-                        key=res_key, height=height, on_height=self._note_height, focused=focused)
+                        key=res_key, height=height, on_height=self._note_height, focused=focused,
+                        center_title=center_title, center_block=center_block or scroll is not None)
 
     def _note_height(self, key: str, rows: int) -> None:
         self.rendered_h[key] = rows
@@ -248,7 +250,9 @@ class PanelsMixin:
 
     def _render_hud(self, st: dict, pal: dict) -> Panel:
         show_arc = "sun-arc" in st["enabled"] and not st["minimal"]
-        clock = BigClock(st["clock"], pal["accent"], pal["accent_dim"], fonts=self._hud_fonts(), align="left")
+        mid = st["minimal"]
+        clock = BigClock(st["clock"], pal["accent"], pal["accent_dim"], fonts=self._hud_fonts(),
+                         align="center" if mid else "left")
         clock_w = big_text_width(st["clock"].partition(" ")[0], self._hud_fonts()[0]) + 5
 
         info: list = [Text(st["date_short"], style=f"bold {pal['accent']}", no_wrap=True, overflow="ellipsis")]
@@ -285,16 +289,23 @@ class PanelsMixin:
             node.append(Text.assemble(("LOAD ", "#64748b"), (sysd["load"], pal["accent_dim"]), no_wrap=True))
 
         grid = Table.grid(expand=True, padding=(0, 2))
-        grid.add_column(width=clock_w, no_wrap=True)
-        grid.add_column(ratio=3)
-        grid.add_column(ratio=2)
-        grid.add_row(clock, Group(*info), Group(*node))
+        if mid:
+            # Equal side columns keep the clock in the exact middle of the screen.
+            grid.add_column(ratio=1, justify="right")
+            grid.add_column(width=clock_w, no_wrap=True)
+            grid.add_column(ratio=1)
+            grid.add_row(Group(*info), clock, Group(*node))
+        else:
+            grid.add_column(width=clock_w, no_wrap=True)
+            grid.add_column(ratio=3)
+            grid.add_column(ratio=2)
+            grid.add_row(clock, Group(*info), Group(*node))
         return Panel(
             grid,
             title=f"[bold {pal['accent']}]◢ {APP_NAME} ◣[/]",
-            title_align="left",
+            title_align="center" if mid else "left",
             subtitle=f"[{pal['accent_dim']}]v{VERSION} // CYBERDECK HUD[/]",
-            subtitle_align="right",
+            subtitle_align="center" if mid else "right",
             border_style=pal["accent_dim"],
             box=box.SIMPLE,
             padding=(0, 1),
@@ -304,17 +315,19 @@ class PanelsMixin:
     def _render_telemetry(self, st: dict, pal: dict) -> Table | None:
         s = st["system"]
         tiles: list[HudFrame] = []
+        mid = st["minimal"]
         if s.get("available"):
-            tiles.append(self._card(SegGauge(s["cpu_pct"], f"{s['cpu_pct']:.0f}%", pal), "CPU", "", pal, False))
-            tiles.append(self._card(SegGauge(s["mem_pct"], f"{s['mem_pct']:.0f}%", pal), "MEM", "", pal, False))
+            tiles.append(self._card(SegGauge(s["cpu_pct"], f"{s['cpu_pct']:.0f}%", pal), "CPU", "", pal, False, center_title=mid))
+            tiles.append(self._card(SegGauge(s["mem_pct"], f"{s['mem_pct']:.0f}%", pal), "MEM", "", pal, False, center_title=mid))
             net = Text.assemble(("↓", pal["accent_dim"]), (s["rx_rate"].replace("/s", ""), f"bold {pal['accent']}"),
                                 (" ↑", pal["accent_dim"]), (s["tx_rate"].replace("/s", ""), f"bold {pal['accent']}"),
-                                no_wrap=True, overflow="ellipsis")
-            tiles.append(self._card(net, "NET", "", pal, False))
+                                no_wrap=True, overflow="ellipsis",
+                                justify="center" if mid else "default")
+            tiles.append(self._card(net, "NET", "", pal, False, center_title=mid))
         gpus = st["gpu"]["gpus"]
         if gpus and gpus[0].get("load") is not None:
             g = gpus[0]
-            tiles.append(self._card(SegGauge(g["load"], f"{g['load']:.0f}%", pal), "GPU", "", pal, False))
+            tiles.append(self._card(SegGauge(g["load"], f"{g['load']:.0f}%", pal), "GPU", "", pal, False, center_title=mid))
         temp = s.get("cpu_temp") if s.get("available") else None
         if temp is None and gpus and gpus[0].get("temp") is not None:
             temp = gpus[0]["temp"]
@@ -322,9 +335,9 @@ class PanelsMixin:
             hot = temp >= 85
             t = Text(f"{temp}°C", style=f"bold {pal['bad'] if hot else (pal['warn'] if temp >= 70 else pal['accent'])}",
                      justify="center", no_wrap=True)
-            tiles.append(self._card(t, "TEMP", "", pal, False, alert=hot))
+            tiles.append(self._card(t, "TEMP", "", pal, False, center_title=mid, alert=hot))
         if s.get("available") and s.get("root_pct") is not None:
-            tiles.append(self._card(SegGauge(s["root_pct"], f"{s['root_pct']:.0f}%", pal), "DISK", "", pal, False))
+            tiles.append(self._card(SegGauge(s["root_pct"], f"{s['root_pct']:.0f}%", pal), "DISK", "", pal, False, center_title=mid))
         if not tiles:
             return None
         row = Table.grid(expand=True, padding=(0, 0))
@@ -442,6 +455,7 @@ class PanelsMixin:
             parts.append(self._join(vol_btns))
 
         if self.stations_open:
+            rows = []
             for idx, (_sid, sname, _url) in enumerate(SOMAFM_STATIONS):
                 is_cur = idx == radio["station_idx"]
                 act = ("station", idx)
@@ -454,7 +468,13 @@ class PanelsMixin:
                 else:
                     row.append(f" {idx + 1} ", style=self._act(act, color=pal["accent_dim"], bold=True))
                     row.append(f" {sname.upper()}", style=self._act(act, color="#94a3b8"))
-                parts.append(row)
+                rows.append(row)
+            if st["minimal"]:
+                widest = max(r.cell_len for r in rows)
+                for (i, r) in enumerate(rows):
+                    r.pad_right(widest - r.cell_len)
+                    r.stylize(Style(meta={"act": ("station", i)}))
+            parts.extend(rows)
         return self._card(Group(*parts), "AUDIO // MEDIA + RADIO", "", pal, st["minimal"])
 
     def _render_cpu(self, st: dict, pal: dict) -> Panel:
@@ -555,7 +575,8 @@ class PanelsMixin:
                 lines.append(head)
                 lines.append(Text(f"    {m['subject']}", style="#e2e8f0", no_wrap=True, overflow="ellipsis"))
             body = Group(*lines)
-        return self._card(body, "COMMS // PROTONMAIL", f"{p['unread_count']} UNREAD", pal, st["minimal"])
+        return self._card(body, "COMMS // PROTONMAIL", f"{p['unread_count']} UNREAD", pal, st["minimal"],
+                          center_block=True)
 
     def _render_notes(self, st: dict, pal: dict) -> HudFrame:
         store = self.state.notes

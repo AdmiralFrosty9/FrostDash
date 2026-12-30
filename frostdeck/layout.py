@@ -172,11 +172,17 @@ class LayoutMixin:
                 col_slots[c_idx].append(key)
 
         self._col_slots = col_slots
-        body.split_row(
-            Layout(Group(*cols[0]), name="c0", ratio=1),
-            Layout(Group(*cols[1]), name="c1", ratio=1),
-            Layout(Group(*cols[2]), name="c2", ratio=1),
-        )
+        columns = [Layout(Group(*col), name=f"c{i}", ratio=1) for i, col in enumerate(cols)]
+        if st["minimal"]:
+            # Show only the columns in use, at their usual width, centered on screen.
+            used = [layout for layout, col in zip(columns, cols) if col]
+            spare = len(columns) - len(used)
+            if used and spare:
+                for layout in used:
+                    layout.ratio = 2
+                used = [Layout(Text(" "), ratio=spare), *used, Layout(Text(" "), ratio=spare)]
+            columns = used or columns
+        body.split_row(*columns)
         return root
 
     # ---------- Screen painting with hit-map ----------

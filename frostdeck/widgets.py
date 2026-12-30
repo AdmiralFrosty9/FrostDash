@@ -77,6 +77,31 @@ class SegGauge:
         yield t
 
 
+def _trim_blank(line: list, left: bool = True) -> list:
+    """Drop the invisible padding spaces at the ends of a rendered line, so it can be centered.
+
+    Spaces that are visible (background colour) or clickable are kept."""
+
+    def blank_edge(seg, strip) -> str | None:
+        style = seg.style
+        if style is not None and (style.bgcolor or "act" in style.meta or "notepos" in style.meta):
+            return None
+        return strip(seg.text, " ")
+
+    segs = list(line)
+    ends = [(-1, str.rstrip)] + ([(0, str.lstrip)] if left else [])
+    for index, strip in ends:
+        while segs:
+            text = blank_edge(segs[index], strip)
+            if text is None:
+                break
+            if text:
+                segs[index] = Segment(text, segs[index].style)
+                break
+            segs.pop(index)
+    return segs
+
+
 class HudFrame:
     """Corner-bracket frame: ┏━ ◆ TITLE ┄┄┄┄ RIGHT ━┓ with bracket sides only near the corners.
 
@@ -87,7 +112,9 @@ class HudFrame:
     def __init__(self, body, title: str, right: str, pal: dict, alert: bool = False,
                  scroll: str | None = None, minimal: bool = False,
                  key: str | None = None, height: int | None = None, on_height=None,
-                 focused: bool = False):
+                 focused: bool = False, center_title: bool = False, center_block: bool = False):
+        self.center_title = center_title
+        self.center_block = center_block
         self.body = body
         self.title = title
         self.right = right
@@ -134,9 +161,11 @@ class HudFrame:
             top.append(title.strip(), style=title_style)
             yield Align.center(top, width=w)
         else:
+            lead = fill // 2 if self.center_title else 0
             top.append(top_l, style=edge)
+            top.append("┄" * lead, style=dim)
             top.append(title, style=title_style)
-            top.append("┄" * fill, style=dim)
+            top.append("┄" * (fill - lead), style=dim)
             top.append(right, style=right_style)
             top.append(top_r, style=edge)
             yield from top.render(console, end="")
@@ -157,14 +186,20 @@ class HudFrame:
                 blank = [Segment(" " * inner, base)]
                 lines = list(lines) + [list(blank) for _ in range(rows - len(lines))]
         n = len(lines)
+        if self.minimal:
+            # Lists and editors move as one block (keeping their left edge); other lines center one by one.
+            trimmed = [_trim_blank(line, left=not self.center_block) for line in lines]
+            widths = [sum(cell_len(s.text) for s in line) for line in trimmed]
+            block_pad = max(0, (w - max(widths, default=0)) // 2)
         for i, line in enumerate(lines):
             near_corner = i == 0 or i == n - 1
             side = "┃" if ((near_corner or self.focused) and not self.minimal) else ""
             if self.minimal:
-                row_text = Text()
-                for seg in line:
-                    row_text.append(seg.text, style=seg.style)
-                yield from console.render(Align.center(row_text, width=w), options.update(width=w))
+                pad = block_pad if self.center_block else max(0, (w - widths[i]) // 2)
+                yield Segment(" " * pad, base)
+                yield from trimmed[i]
+                yield Segment(" " * max(0, w - pad - widths[i]), base)
+                yield Segment.line()
             else:
                 yield Segment(side + " ", edge if side != "" else base)
                 yield from line
