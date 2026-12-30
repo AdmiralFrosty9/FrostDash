@@ -166,9 +166,9 @@ class PanelsMixin:
             return True
         return False
 
-    def _render_panel_min_strip(self, key: str, pal: dict, minimized: bool) -> Text:
+    def _render_panel_min_strip(self, key: str, pal: dict, minimized: bool, minimal_mode: bool = False) -> Text:
         min_act = ("panel_minimize_toggle", key)
-        strip = Text(justify="center" if minimized else "right", no_wrap=True)
+        strip = Text(justify="center" if (minimized or minimal_mode) else "right", no_wrap=True)
         strip.append_text(
             self._btn(
                 "▢" if minimized else "─",
@@ -198,7 +198,7 @@ class PanelsMixin:
         if show_menu and cur_key:
             parts.append(self._render_panel_menu_bar(cur_key, pal))
         if cur_key and cur_key not in ("cpu", "mem", "net", "gpu", "temp", "disk"):
-            parts.append(self._render_panel_min_strip(cur_key, pal, minimized))
+            parts.append(self._render_panel_min_strip(cur_key, pal, minimized, minimal_mode=minimal))
 
         inner_body = Text("[minimized]", style="#64748b", justify="center") if minimized else body
         parts.append(inner_body)
