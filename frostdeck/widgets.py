@@ -164,7 +164,7 @@ class HudFrame:
                 row_text = Text()
                 for seg in line:
                     row_text.append(seg.text, style=seg.style)
-                yield from Align.center(row_text, width=w).render(console)
+                yield from console.render(Align.center(row_text, width=w), options.update(width=w))
             else:
                 yield Segment(side + " ", edge if side != "" else base)
                 yield from line

@@ -201,7 +201,7 @@ class PanelsMixin:
             parts.append(self._render_panel_min_strip(cur_key, pal, minimized, minimal_mode=minimal))
 
         if minimized:
-            inner_body = Text("[minimized]", style="#64748b")
+            inner_body = Text("[minimized]", style="#64748b", justify="center")
         elif minimal:
             inner_body = body
         else:
