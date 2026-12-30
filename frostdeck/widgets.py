@@ -161,7 +161,10 @@ class HudFrame:
             near_corner = i == 0 or i == n - 1
             side = "┃" if ((near_corner or self.focused) and not self.minimal) else ""
             if self.minimal:
-                yield from Align.center(Text.from_entities(line), width=w).render(console)
+                row_text = Text()
+                for seg in line:
+                    row_text.append(seg.text, style=seg.style)
+                yield from Align.center(row_text, width=w).render(console)
             else:
                 yield Segment(side + " ", edge if side != "" else base)
                 yield from line
