@@ -130,12 +130,16 @@ class HudFrame:
             right = ""
         fill = max(0, avail - cell_len(title) - cell_len(right))
         top = Text(no_wrap=True, overflow="crop")
-        top.append(top_l, style=edge)
-        top.append(title, style=title_style)
-        top.append("┄" * fill, style=dim)
-        top.append(right, style=right_style)
-        top.append(top_r, style=edge)
-        yield from top.render(console, end="")
+        if self.minimal:
+            top.append(title.strip(), style=title_style)
+            yield Align.center(top, width=w)
+        else:
+            top.append(top_l, style=edge)
+            top.append(title, style=title_style)
+            top.append("┄" * fill, style=dim)
+            top.append(right, style=right_style)
+            top.append(top_r, style=edge)
+            yield from top.render(console, end="")
         yield Segment.line()
 
         inner = max(1, w - 4)
@@ -155,11 +159,14 @@ class HudFrame:
         n = len(lines)
         for i, line in enumerate(lines):
             near_corner = i == 0 or i == n - 1
-            side = "┃" if ((near_corner or self.focused) and not self.minimal) else " "
-            yield Segment(side + " ", edge if side != " " else base)
-            yield from line
-            yield Segment(" " + side, edge if side != " " else base)
-            yield Segment.line()
+            side = "┃" if ((near_corner or self.focused) and not self.minimal) else ""
+            if self.minimal:
+                yield from Align.center(Text.from_entities(line), width=w).render(console)
+            else:
+                yield Segment(side + " ", edge if side != "" else base)
+                yield from line
+                yield Segment(" " + side, edge if side != "" else base)
+                yield Segment.line()
 
         if has_bottom:
             if self.key:

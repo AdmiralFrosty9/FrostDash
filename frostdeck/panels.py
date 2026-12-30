@@ -201,9 +201,8 @@ class PanelsMixin:
             parts.append(self._render_panel_min_strip(cur_key, pal, minimized, minimal_mode=minimal))
 
         if minimized:
-            inner_body = Text("[minimized]", style="#64748b", justify="center")
+            inner_body = Text("[minimized]", style="#64748b")
         elif minimal:
-            # If in minimal mode, we want the body itself to potentially be centered
             inner_body = body
         else:
             inner_body = body
